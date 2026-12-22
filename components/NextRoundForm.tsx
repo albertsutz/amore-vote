@@ -14,6 +14,10 @@ export default function NextRoundForm({
 }) {
   const [state, formAction] = useActionState(startNextRoundAction, null);
   const formRef = useRef<HTMLFormElement>(null);
+  const rankById = new Map(candidates.map((c, index) => [c.voterId, index + 1]));
+  const sortedCandidates = [...candidates].sort(
+    (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.voterId - b.voterId
+  );
 
   function selectTop(n: number) {
     const form = formRef.current;
@@ -45,14 +49,14 @@ export default function NextRoundForm({
         </button>
       </div>
       <ul className="candidate-pick-list">
-        {candidates.map((c, index) => (
+        {sortedCandidates.map((c) => (
           <li key={c.voterId}>
             <label>
               <input
                 type="checkbox"
                 name="candidateIds"
                 value={c.voterId}
-                data-rank={index + 1}
+                data-rank={rankById.get(c.voterId)}
               />
               <span className="pick-name">{c.name}</span>
               <span className="pick-votes">
