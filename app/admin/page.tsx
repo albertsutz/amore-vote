@@ -13,6 +13,7 @@ import {
   reopenElectionAction,
   reopenRoundAction,
   removeVoterAction,
+  resetElectionAction,
   startFirstRoundAction,
 } from '@/app/actions';
 import { isAdmin } from '@/lib/auth';
@@ -301,6 +302,23 @@ export default async function AdminPage() {
             ))}
         </div>
       ) : null}
+
+      <div className="card">
+        <h2>Reset election</h2>
+        <p className="muted">
+          Remove all voters, rounds, ballots, and results, and start over from an empty election.
+          This cannot be undone.
+        </p>
+        <form action={resetElectionAction} className="inline-form">
+          <SubmitButton
+            className="btn btn-danger"
+            pendingText="Resetting…"
+            confirm="Reset everything? All voters, rounds, ballots, and results will be permanently deleted."
+          >
+            Reset everything
+          </SubmitButton>
+        </form>
+      </div>
     </>
   );
 }

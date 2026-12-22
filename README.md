@@ -114,7 +114,7 @@ Good if you prefer keeping the server and database on your own machine. The mach
 
 ## Resetting for a new election
 
-This is meant for one election. To start over, run this SQL against the database:
+This is meant for one election. To start over, click **Reset everything** at the bottom of the admin page. It removes all voters, rounds, ballots, and results. You can also run this SQL against the database:
 
 ```sql
 TRUNCATE ballots, round_candidates, rounds, voters, settings RESTART IDENTITY CASCADE;

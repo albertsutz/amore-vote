@@ -437,6 +437,24 @@ export async function reopenElection(): Promise<void> {
   );
 }
 
+export async function resetElection(): Promise<void> {
+  await ensureSchema();
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(918273645)');
+    await client.query(
+      'TRUNCATE ballots, round_candidates, rounds, voters, settings RESTART IDENTITY CASCADE'
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export type CastVoteResult = { ok: true } | { ok: false; error: string };
 
 export async function castVote(input: {

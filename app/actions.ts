@@ -13,6 +13,7 @@ import {
   reopenElection,
   reopenRound,
   removeVoter,
+  resetElection,
   startFirstRound,
   startNextRound,
 } from '@/lib/election';
@@ -131,6 +132,12 @@ export async function finishElectionAction(): Promise<void> {
 export async function reopenElectionAction(): Promise<void> {
   if (!(await isAdmin())) return;
   await reopenElection();
+  revalidateAll();
+}
+
+export async function resetElectionAction(): Promise<void> {
+  if (!(await isAdmin())) return;
+  await resetElection();
   revalidateAll();
 }
 
