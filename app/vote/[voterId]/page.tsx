@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { logoutVoterAction } from '@/app/actions';
 import BallotForm from '@/components/BallotForm';
+import SubmitButton from '@/components/SubmitButton';
 import { getBallotData } from '@/lib/election';
 import { getVoterSession } from '@/lib/voter-session';
 
@@ -38,8 +40,20 @@ export default async function VotePage({
       <p>
         <Link href="/">← Back to voter list</Link>
       </p>
-      <h1>{voter.name}</h1>
-      <p className="muted">Round {round.number}</p>
+      <div className="voter-bar">
+        <div>
+          <p className="eyebrow">Voter session</p>
+          <h1>
+            You are logged in as <strong>{voter.name}</strong>
+          </h1>
+          <p className="muted">Round {round.number}</p>
+        </div>
+        <form action={logoutVoterAction} className="inline-form">
+          <SubmitButton className="btn btn-small" pendingText="Logging out…">
+            Log out
+          </SubmitButton>
+        </form>
+      </div>
 
       {saved === '1' && existing ? (
         <div className="banner banner-success">

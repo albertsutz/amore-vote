@@ -24,6 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </nav>
           </header>
           {children}
+          <footer className="site-footer">Amore Dio · Coordinator Election</footer>
         </div>
       </body>
     </html>

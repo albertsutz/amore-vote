@@ -38,3 +38,8 @@ export async function getVoterSession(): Promise<VoterSession | null> {
   if (!voter) return null;
   return { voterId: voter.id, token, name: voter.name };
 }
+
+export async function clearVoterSessionCookie(): Promise<void> {
+  const store = await cookies();
+  store.delete(VOTER_COOKIE);
+}

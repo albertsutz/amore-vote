@@ -10,6 +10,7 @@ import {
   disconnectVoter,
   finishElection,
   normalizeName,
+  releaseVoterSession,
   reopenElection,
   reopenRound,
   removeVoter,
@@ -17,7 +18,7 @@ import {
   startFirstRound,
   startNextRound,
 } from '@/lib/election';
-import { getVoterSession } from '@/lib/voter-session';
+import { clearVoterSessionCookie, getVoterSession } from '@/lib/voter-session';
 import type { ActionState } from '@/lib/types';
 
 function revalidateAll() {
@@ -42,6 +43,16 @@ export async function loginAction(
 export async function logoutAction(): Promise<void> {
   await clearAdminCookie();
   redirect('/admin');
+}
+
+export async function logoutVoterAction(): Promise<void> {
+  const session = await getVoterSession();
+  if (session) {
+    await releaseVoterSession(session.voterId, session.token);
+  }
+  await clearVoterSessionCookie();
+  revalidateAll();
+  redirect('/');
 }
 
 export async function addVoterAction(

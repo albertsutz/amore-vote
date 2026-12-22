@@ -303,7 +303,7 @@ export default async function AdminPage() {
         </div>
       ) : null}
 
-      <div className="card">
+      <div className="card danger-zone">
         <h2>Reset election</h2>
         <p className="muted">
           Remove all voters, rounds, ballots, and results, and start over from an empty election.

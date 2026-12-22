@@ -6,7 +6,7 @@ Simple one-time web app for the Amore Dio coordinator election.
 
 - The admin keeps one list of names. Every name is both a voter and a candidate.
 - Each round, every registered voter picks one candidate (single choice). A voter may vote for themselves and may change their vote until the round closes.
-- Voter identity is name-only: a voter opens the site and picks their name. That browser is locked to the name (an active session), so no one else can open it. The voter can reopen their ballot as long as the session is active, and the admin can disconnect a session to release the name.
+- Voter identity is name-only: a voter opens the site and picks their name. That browser is locked to the name (an active session), so no one else can open it. The voter can reopen their ballot as long as the session is active, log out to release the name, and the admin can also disconnect a session.
 - A name can have only one ballot per round. The admin sees a live tally and who has not voted yet, then closes the round.
 - Results become public after a round closes.
 - The admin manually selects which candidates advance to the next round (quick "Select top 3" / "Select top 10" buttons are provided; ties are resolved by the admin).

@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { logoutVoterAction } from '@/app/actions';
 import AutoRefresh from '@/components/AutoRefresh';
 import ResultTable from '@/components/ResultTable';
+import SubmitButton from '@/components/SubmitButton';
 import { getPublicHomeData } from '@/lib/election';
 import { getVoterSession } from '@/lib/voter-session';
 
@@ -26,7 +28,7 @@ export default async function HomePage({
       ) : null}
       {already && session ? (
         <div className="banner banner-info">
-          You are already voting as {session.name}. Open your ballot below.
+          You are already logged in as {session.name}. Open your ballot below.
         </div>
       ) : null}
       {missing ? (
@@ -61,17 +63,26 @@ export default async function HomePage({
           </p>
           {notices}
           <div className="card session-card">
-            <p className="eyebrow">Active session</p>
-            <h2>You are voting as {session.name}</h2>
+            <p className="eyebrow">Voter session</p>
+            <h2>
+              You are logged in as <strong>{session.name}</strong>
+            </h2>
             <p className="muted">
               {myVoter.voted
                 ? 'Your vote is recorded. You can change it until this round closes.'
                 : 'You have not voted yet.'}{' '}
-              This browser stays locked to this name until the admin disconnects it.
+              This browser stays locked to this name until you log out or the admin disconnects it.
             </p>
-            <Link href={`/vote/${session.voterId}`} className="btn btn-primary">
-              Open my ballot
-            </Link>
+            <div className="session-actions">
+              <Link href={`/vote/${session.voterId}`} className="btn btn-primary">
+                Open my ballot
+              </Link>
+              <form action={logoutVoterAction} className="inline-form">
+                <SubmitButton className="btn" pendingText="Logging out…">
+                  Log out
+                </SubmitButton>
+              </form>
+            </div>
           </div>
         </>
       );
@@ -89,21 +100,32 @@ export default async function HomePage({
           <h2>Select your name</h2>
           <p className="muted">
             Choose your name to open your ballot. Once chosen, this browser is locked to that name
-            until the admin disconnects it. You can change your vote until the round closes.
+            until you log out or the admin disconnects it. You can change your vote until the round
+            closes.
           </p>
           <ul className="voter-grid">
             {voters.map((v) => (
               <li key={v.id}>
                 {v.connected ? (
-                  <span className="voter-locked">
-                    {v.name}
-                    <span className="in-use">In use</span>
+                  <span className="voter-card voter-locked">
+                    <span className="voter-avatar" aria-hidden="true">
+                      {v.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="voter-meta">
+                      <span className="voter-name">{v.name}</span>
+                      <span className="in-use">In use</span>
+                    </span>
                   </span>
                 ) : (
-                  <a href={`/claim/${v.id}`}>
-                    {v.name}
-                    <span className={v.voted ? 'voted' : 'not-voted'}>
-                      {v.voted ? 'Voted — click to change' : 'Available'}
+                  <a href={`/claim/${v.id}`} className="voter-card">
+                    <span className="voter-avatar" aria-hidden="true">
+                      {v.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="voter-meta">
+                      <span className="voter-name">{v.name}</span>
+                      <span className={v.voted ? 'voted' : 'not-voted'}>
+                        {v.voted ? 'Voted — click to change' : 'Available'}
+                      </span>
                     </span>
                   </a>
                 )}
@@ -127,6 +149,24 @@ export default async function HomePage({
       ) : (
         <div className="banner banner-info">Waiting for the next round to start.</div>
       )}
+      {session ? (
+        <div className="card session-card">
+          <p className="eyebrow">Voter session</p>
+          <h2>
+            You are logged in as <strong>{session.name}</strong>
+          </h2>
+          <p className="muted">
+            This browser stays locked to this name until you log out or the admin disconnects it.
+          </p>
+          <div className="session-actions">
+            <form action={logoutVoterAction} className="inline-form">
+              <SubmitButton className="btn" pendingText="Logging out…">
+                Log out
+              </SubmitButton>
+            </form>
+          </div>
+        </div>
+      ) : null}
       <div className="card">
         <h2>Round {view.round.number} results</h2>
         <ResultTable candidates={view.candidates} totalVotes={view.totalVotes} />

@@ -298,6 +298,14 @@ export async function disconnectVoter(voterId: number): Promise<void> {
   );
 }
 
+export async function releaseVoterSession(voterId: number, token: string): Promise<void> {
+  await query(
+    `UPDATE voters SET session_token = NULL, session_started_at = NULL
+     WHERE id = $1 AND session_token = $2`,
+    [voterId, token]
+  );
+}
+
 export async function startFirstRound(): Promise<void> {
   await ensureSchema();
   const client = await getPool().connect();
