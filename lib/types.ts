@@ -3,6 +3,7 @@ export type RoundStatus = 'open' | 'closed';
 export interface Voter {
   id: number;
   name: string;
+  connected: boolean;
 }
 
 export interface Round {

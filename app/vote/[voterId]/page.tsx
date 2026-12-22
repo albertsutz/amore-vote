@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import BallotForm from '@/components/BallotForm';
 import { getBallotData } from '@/lib/election';
+import { getVoterSession } from '@/lib/voter-session';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,11 @@ export default async function VotePage({
   const { saved } = await searchParams;
   const voterId = Number(voterIdRaw);
   if (!Number.isInteger(voterId)) notFound();
+
+  const session = await getVoterSession();
+  if (!session || session.voterId !== voterId) {
+    redirect(`/claim/${voterId}`);
+  }
 
   const data = await getBallotData(voterId);
   if (!data) notFound();

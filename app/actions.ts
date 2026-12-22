@@ -7,6 +7,7 @@ import {
   addVoter,
   castVote,
   closeRound,
+  disconnectVoter,
   finishElection,
   normalizeName,
   reopenElection,
@@ -15,6 +16,7 @@ import {
   startFirstRound,
   startNextRound,
 } from '@/lib/election';
+import { getVoterSession } from '@/lib/voter-session';
 import type { ActionState } from '@/lib/types';
 
 function revalidateAll() {
@@ -60,6 +62,14 @@ export async function removeVoterAction(formData: FormData): Promise<void> {
   const voterId = Number(formData.get('voterId'));
   if (!Number.isInteger(voterId)) return;
   await removeVoter(voterId);
+  revalidateAll();
+}
+
+export async function disconnectVoterAction(formData: FormData): Promise<void> {
+  if (!(await isAdmin())) return;
+  const voterId = Number(formData.get('voterId'));
+  if (!Number.isInteger(voterId)) return;
+  await disconnectVoter(voterId);
   revalidateAll();
 }
 
@@ -135,8 +145,20 @@ export async function castVoteAction(
   if (!Number.isInteger(roundId) || !Number.isInteger(voterId) || !Number.isInteger(candidateId)) {
     return { error: 'Please choose a candidate.' };
   }
+  const session = await getVoterSession();
+  if (!session || session.voterId !== voterId) {
+    return {
+      error: 'Your session has ended. Go back to the voter list and choose your name again.',
+    };
+  }
   try {
-    const result = await castVote({ roundId, voterId, candidateId, hadVote });
+    const result = await castVote({
+      roundId,
+      voterId,
+      candidateId,
+      hadVote,
+      sessionToken: session.token,
+    });
     if (!result.ok) return { error: result.error };
   } catch (err) {
     console.error('castVote failed', err);

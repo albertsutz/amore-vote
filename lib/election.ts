@@ -25,8 +25,8 @@ export function normalizeName(raw: string): string {
 }
 
 export async function getVoters(): Promise<Voter[]> {
-  return query<{ id: number; name: string }>(
-    'SELECT id, name FROM voters ORDER BY lower(name), id'
+  return query<Voter>(
+    'SELECT id, name, (session_token IS NOT NULL) AS connected FROM voters ORDER BY lower(name), id'
   );
 }
 
@@ -117,7 +117,7 @@ export async function getRoundView(roundId: number): Promise<RoundView> {
 
 export interface PublicOpenRound {
   round: Round;
-  voters: { id: number; name: string; voted: boolean }[];
+  voters: { id: number; name: string; voted: boolean; connected: boolean }[];
   totalVoters: number;
   totalVotes: number;
 }
@@ -141,7 +141,12 @@ export async function getPublicHomeData(): Promise<PublicHomeData> {
       latestRound: latest,
       open: {
         round: latest,
-        voters: view.voters.map((v) => ({ id: v.id, name: v.name, voted: votedSet.has(v.id) })),
+        voters: view.voters.map((v) => ({
+          id: v.id,
+          name: v.name,
+          voted: votedSet.has(v.id),
+          connected: v.connected,
+        })),
         totalVoters: view.totalVoters,
         totalVotes: view.totalVotes,
       },
@@ -159,8 +164,8 @@ export interface BallotData {
 }
 
 export async function getBallotData(voterId: number): Promise<BallotData | null> {
-  const voterRows = await query<{ id: number; name: string }>(
-    'SELECT id, name FROM voters WHERE id = $1',
+  const voterRows = await query<{ id: number; name: string; connected: boolean }>(
+    'SELECT id, name, (session_token IS NOT NULL) AS connected FROM voters WHERE id = $1',
     [voterId]
   );
   if (!voterRows.length) return null;
@@ -270,6 +275,27 @@ export async function addVoter(name: string): Promise<boolean> {
 
 export async function removeVoter(voterId: number): Promise<void> {
   await query('DELETE FROM voters WHERE id = $1', [voterId]);
+}
+
+export type ClaimResult = 'claimed' | 'taken' | 'missing';
+
+export async function claimVoter(voterId: number, token: string): Promise<ClaimResult> {
+  await ensureSchema();
+  const updated = await query<{ id: number }>(
+    `UPDATE voters SET session_token = $2, session_started_at = now()
+     WHERE id = $1 AND session_token IS NULL RETURNING id`,
+    [voterId, token]
+  );
+  if (updated.length) return 'claimed';
+  const exists = await query<{ id: number }>('SELECT id FROM voters WHERE id = $1', [voterId]);
+  return exists.length ? 'taken' : 'missing';
+}
+
+export async function disconnectVoter(voterId: number): Promise<void> {
+  await query(
+    'UPDATE voters SET session_token = NULL, session_started_at = NULL WHERE id = $1',
+    [voterId]
+  );
 }
 
 export async function startFirstRound(): Promise<void> {
@@ -418,6 +444,7 @@ export async function castVote(input: {
   voterId: number;
   candidateId: number;
   hadVote: boolean;
+  sessionToken: string;
 }): Promise<CastVoteResult> {
   await ensureSchema();
   const client = await getPool().connect();
@@ -435,10 +462,20 @@ export async function castVote(input: {
       await client.query('ROLLBACK');
       return { ok: false, error: 'This round is closed. Voting is no longer open.' };
     }
-    const voterRes = await client.query('SELECT 1 FROM voters WHERE id = $1', [input.voterId]);
+    const voterRes = await client.query<{ session_token: string | null }>(
+      'SELECT session_token FROM voters WHERE id = $1 FOR SHARE',
+      [input.voterId]
+    );
     if (!voterRes.rowCount) {
       await client.query('ROLLBACK');
       return { ok: false, error: 'This name is no longer on the voter list.' };
+    }
+    if (voterRes.rows[0].session_token !== input.sessionToken) {
+      await client.query('ROLLBACK');
+      return {
+        ok: false,
+        error: 'Your session was disconnected. Go back to the voter list and choose your name again.',
+      };
     }
     const candidateRes = await client.query(
       'SELECT 1 FROM round_candidates WHERE round_id = $1 AND voter_id = $2',

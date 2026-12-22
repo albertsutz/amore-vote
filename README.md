@@ -6,11 +6,11 @@ Simple one-time web app for the Amore Dio coordinator election.
 
 - The admin keeps one list of names. Every name is both a voter and a candidate.
 - Each round, every registered voter picks one candidate (single choice). A voter may vote for themselves and may change their vote until the round closes.
-- Voter identity is name-only: a voter opens the site, picks their name, and casts one ballot. A name can have only one ballot per round.
-- The admin sees a live tally and who has not voted yet, then closes the round.
+- Voter identity is name-only: a voter opens the site and picks their name. That browser is locked to the name (an active session), so no one else can open it. The voter can reopen their ballot as long as the session is active, and the admin can disconnect a session to release the name.
+- A name can have only one ballot per round. The admin sees a live tally and who has not voted yet, then closes the round.
 - Results become public after a round closes.
 - The admin manually selects which candidates advance to the next round (quick "Select top 3" / "Select top 10" buttons are provided; ties are resolved by the admin).
-- All registered voters vote again in the next round, even if their own candidacy was eliminated.
+- All registered voters vote again in the next round, even if their own candidacy was eliminated. Active sessions carry over between rounds.
 - Repeat until the admin clicks **Finish election**.
 
 ## Stack
@@ -107,7 +107,7 @@ Good if you prefer keeping the server and database on your own machine. The mach
 1. Log in at `/admin`.
 2. Add every voter/candidate name.
 3. Click **Start round 1**. Share the site URL with voters.
-4. Voters pick their name and cast one vote; they can reopen their name to change it until you close the round.
+4. Voters pick their name and cast one vote; their browser is locked to that name. They can reopen their ballot to change the vote until you close the round. If a voter switches devices, click **Disconnect** next to their name on the admin page to release it.
 5. Watch the live tally and the "not voted yet" list. Click **Close round** when voting is done.
 6. Results become public. On the admin page, select who advances (or use **Select top 3** / **Select top 10**) and click **Start round N with selected**.
 7. Repeat. When 3 or fewer candidates remain and the final round is closed, click **Finish election**.
@@ -119,3 +119,5 @@ This is meant for one election. To start over, run this SQL against the database
 ```sql
 TRUNCATE ballots, round_candidates, rounds, voters, settings RESTART IDENTITY CASCADE;
 ```
+
+Active sessions are stored on the `voters` rows and are cleared by the same reset.

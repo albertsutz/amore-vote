@@ -7,6 +7,7 @@ import ResultTable from '@/components/ResultTable';
 import SubmitButton from '@/components/SubmitButton';
 import {
   closeRoundAction,
+  disconnectVoterAction,
   finishElectionAction,
   logoutAction,
   reopenElectionAction,
@@ -35,6 +36,7 @@ export default async function AdminPage() {
   const data = await getAdminData();
   const { finished, latest, latestView, voters, previousViews } = data;
   const votedSet = new Set(latestView?.votedVoterIds ?? []);
+  const connectedCount = voters.filter((v) => v.connected).length;
 
   return (
     <>
@@ -202,10 +204,15 @@ export default async function AdminPage() {
       </div>
 
       <div className="card">
-        <h2>Voters &amp; candidates ({voters.length})</h2>
+        <h2>
+          Voters &amp; candidates ({voters.length})
+          {connectedCount > 0 ? (
+            <span className="heading-note"> · {connectedCount} connected</span>
+          ) : null}
+        </h2>
         <p className="muted">
           Names are used both as the voter list and as the candidate pool. Removing a name also removes
-          their votes.
+          their votes. Connected voters are locked to their browser until you disconnect them.
         </p>
         <AddVoterForm />
         {voters.length === 0 ? (
@@ -218,22 +225,37 @@ export default async function AdminPage() {
                 <li key={v.id}>
                   <span>
                     {v.name}{' '}
+                    {v.connected ? <span className="pill pill-connected">Connected</span> : null}
                     {latestView ? (
                       <span className={voted ? 'pill pill-voted' : 'pill pill-not-voted'}>
                         {voted ? 'Voted' : 'Not voted'}
                       </span>
                     ) : null}
                   </span>
-                  <form action={removeVoterAction} className="inline-form">
-                    <input type="hidden" name="voterId" value={v.id} />
-                    <SubmitButton
-                      className="btn btn-small btn-danger"
-                      pendingText="Removing…"
-                      confirm={`Remove ${v.name}? This also removes their votes.`}
-                    >
-                      Remove
-                    </SubmitButton>
-                  </form>
+                  <span className="row">
+                    {v.connected ? (
+                      <form action={disconnectVoterAction} className="inline-form">
+                        <input type="hidden" name="voterId" value={v.id} />
+                        <SubmitButton
+                          className="btn btn-small"
+                          pendingText="Disconnecting…"
+                          confirm={`Disconnect ${v.name}? They will need to choose their name again.`}
+                        >
+                          Disconnect
+                        </SubmitButton>
+                      </form>
+                    ) : null}
+                    <form action={removeVoterAction} className="inline-form">
+                      <input type="hidden" name="voterId" value={v.id} />
+                      <SubmitButton
+                        className="btn btn-small btn-danger"
+                        pendingText="Removing…"
+                        confirm={`Remove ${v.name}? This also removes their votes.`}
+                      >
+                        Remove
+                      </SubmitButton>
+                    </form>
+                  </span>
                 </li>
               );
             })}
