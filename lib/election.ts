@@ -52,46 +52,46 @@ export async function isElectionFinished(): Promise<boolean> {
 }
 
 export async function getRoundView(roundId: number): Promise<RoundView> {
-  const roundRows = await query<RoundRow>(
-    'SELECT id, number, status, created_at, closed_at FROM rounds WHERE id = $1',
-    [roundId]
-  );
+  const [roundRows, candidateRows, voters, ballotRows] = await Promise.all([
+    query<RoundRow>(
+      'SELECT id, number, status, created_at, closed_at FROM rounds WHERE id = $1',
+      [roundId]
+    ),
+    query<{ voter_id: number; name: string; votes: number }>(
+      `SELECT v.id AS voter_id, v.name, COUNT(b.voter_id)::int AS votes
+       FROM round_candidates rc
+       JOIN voters v ON v.id = rc.voter_id
+       LEFT JOIN ballots b ON b.round_id = rc.round_id AND b.candidate_id = rc.voter_id
+       WHERE rc.round_id = $1
+       GROUP BY v.id, v.name
+       ORDER BY votes DESC, lower(v.name) ASC, v.id ASC`,
+      [roundId]
+    ),
+    getVoters(),
+    query<{
+      voter_id: number;
+      voter_name: string;
+      candidate_id: number;
+      candidate_name: string;
+      updated_at: Date;
+    }>(
+      `SELECT b.voter_id, vv.name AS voter_name, b.candidate_id, vc.name AS candidate_name, b.updated_at
+       FROM ballots b
+       JOIN voters vv ON vv.id = b.voter_id
+       JOIN voters vc ON vc.id = b.candidate_id
+       WHERE b.round_id = $1
+       ORDER BY lower(vv.name), vv.id`,
+      [roundId]
+    ),
+  ]);
   if (!roundRows.length) throw new Error('Round not found.');
   const round = mapRound(roundRows[0]);
 
-  const candidateRows = await query<{ voter_id: number; name: string; votes: number }>(
-    `SELECT v.id AS voter_id, v.name, COUNT(b.voter_id)::int AS votes
-     FROM round_candidates rc
-     JOIN voters v ON v.id = rc.voter_id
-     LEFT JOIN ballots b ON b.round_id = rc.round_id AND b.candidate_id = rc.voter_id
-     WHERE rc.round_id = $1
-     GROUP BY v.id, v.name
-     ORDER BY votes DESC, lower(v.name) ASC, v.id ASC`,
-    [roundId]
-  );
   const candidates: CandidateResult[] = candidateRows.map((r) => ({
     voterId: r.voter_id,
     name: r.name,
     votes: r.votes,
   }));
-
-  const voters = await getVoters();
-
-  const ballotRows = await query<{
-    voter_id: number;
-    voter_name: string;
-    candidate_id: number;
-    candidate_name: string;
-    updated_at: Date;
-  }>(
-    `SELECT b.voter_id, vv.name AS voter_name, b.candidate_id, vc.name AS candidate_name, b.updated_at
-     FROM ballots b
-     JOIN voters vv ON vv.id = b.voter_id
-     JOIN voters vc ON vc.id = b.candidate_id
-     WHERE b.round_id = $1
-     ORDER BY lower(vv.name), vv.id`,
-    [roundId]
-  );
   const ballots: BallotRow[] = ballotRows.map((r) => ({
     voterId: r.voter_id,
     voterName: r.voter_name,
@@ -164,30 +164,34 @@ export interface BallotData {
 }
 
 export async function getBallotData(voterId: number): Promise<BallotData | null> {
-  const voterRows = await query<{ id: number; name: string; connected: boolean }>(
-    'SELECT id, name, (session_token IS NOT NULL) AS connected FROM voters WHERE id = $1',
-    [voterId]
-  );
+  const [voterRows, latest] = await Promise.all([
+    query<{ id: number; name: string; connected: boolean }>(
+      'SELECT id, name, (session_token IS NOT NULL) AS connected FROM voters WHERE id = $1',
+      [voterId]
+    ),
+    getLatestRound(),
+  ]);
   if (!voterRows.length) return null;
   const voter = voterRows[0];
 
-  const latest = await getLatestRound();
   if (!latest || latest.status !== 'open') {
     return { voter, round: null, candidates: [], existingCandidateId: null };
   }
 
-  const candidateRows = await query<{ voter_id: number; name: string }>(
-    `SELECT v.id AS voter_id, v.name
-     FROM round_candidates rc
-     JOIN voters v ON v.id = rc.voter_id
-     WHERE rc.round_id = $1
-     ORDER BY lower(v.name), v.id`,
-    [latest.id]
-  );
-  const ballotRows = await query<{ candidate_id: number }>(
-    'SELECT candidate_id FROM ballots WHERE round_id = $1 AND voter_id = $2',
-    [latest.id, voterId]
-  );
+  const [candidateRows, ballotRows] = await Promise.all([
+    query<{ voter_id: number; name: string }>(
+      `SELECT v.id AS voter_id, v.name
+       FROM round_candidates rc
+       JOIN voters v ON v.id = rc.voter_id
+       WHERE rc.round_id = $1
+       ORDER BY lower(v.name), v.id`,
+      [latest.id]
+    ),
+    query<{ candidate_id: number }>(
+      'SELECT candidate_id FROM ballots WHERE round_id = $1 AND voter_id = $2',
+      [latest.id, voterId]
+    ),
+  ]);
 
   return {
     voter,
