@@ -9,24 +9,26 @@ export default function ActionForm({
   children,
   className,
   successMessage,
+  encType,
 }: {
   action: (prev: ActionState | null, formData: FormData) => Promise<ActionState>;
   children: ReactNode;
   className?: string;
   successMessage?: string;
+  encType?: string;
 }) {
   const [state, formAction] = useActionState(action, null);
   return (
-    <form action={formAction} className={className}>
+    <form action={formAction} className={className} encType={encType}>
       {children}
       {state?.error ? (
         <p className="form-error" role="alert">
           {state.error}
         </p>
       ) : null}
-      {state?.ok && successMessage ? (
+      {state?.ok && (state.message || successMessage) ? (
         <p className="form-success" role="status">
-          {successMessage}
+          {state.message ?? successMessage}
         </p>
       ) : null}
     </form>

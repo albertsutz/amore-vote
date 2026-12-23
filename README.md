@@ -105,19 +105,43 @@ Good if you prefer keeping the server and database on your own machine. The mach
 ## Running the election
 
 1. Log in at `/admin`.
-2. Add every voter/candidate name.
+2. Add every voter/candidate name individually, or use **Batch add from a text file**.
 3. Click **Start round 1**. Share the site URL with voters.
 4. Voters pick their name and cast one vote; their browser is locked to that name. They can reopen their ballot to change the vote until you close the round. If a voter switches devices, click **Disconnect** next to their name on the admin page to release it.
 5. Watch the live tally and the "not voted yet" list. Click **Close round** when voting is done.
 6. Results become public. On the admin page, select who advances (or use **Select top 3** / **Select top 10**) and click **Start round N with selected**.
 7. Repeat. When 3 or fewer candidates remain and the final round is closed, click **Finish election**.
 
+## Batch adding names
+
+On the admin page, open **Batch add from a text file** under **Voters & candidates** and upload a plain text file.
+
+Specification:
+
+- UTF-8 plain text, one name per line.
+- Blank lines are ignored.
+- Leading/trailing whitespace is trimmed; repeated internal spaces are collapsed to one space.
+- Names are case-insensitively unique. Duplicates already on the list, or repeated within the file, are skipped.
+- Each name must be 80 characters or fewer. Longer lines are skipped and reported.
+- Maximum 500 names per file; maximum file size 1 MB.
+- If a round is currently open, newly added names join that round's candidate pool immediately.
+
 ## Resetting for a new election
 
-This is meant for one election. To start over, click **Reset everything** at the bottom of the admin page. It removes all voters, rounds, ballots, and results. You can also run this SQL against the database:
+Two reset options are available at the bottom of the admin page:
+
+- **Reset election** — clears all rounds, ballots, results, and active sessions, but keeps the voter/candidate list. Use this to run the election again with the same names.
+- **Reset everything** — removes all voters, rounds, ballots, and results, and starts from an empty election.
+
+Equivalent SQL:
 
 ```sql
+-- Reset election (keep names)
+TRUNCATE ballots, round_candidates, rounds, settings RESTART IDENTITY CASCADE;
+UPDATE voters SET session_token = NULL, session_started_at = NULL;
+
+-- Reset everything
 TRUNCATE ballots, round_candidates, rounds, voters, settings RESTART IDENTITY CASCADE;
 ```
 
-Active sessions are stored on the `voters` rows and are cleared by the same reset.
+Active sessions are stored on the `voters` rows and are cleared by both resets.

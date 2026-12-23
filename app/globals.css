@@ -313,7 +313,8 @@ button:focus-visible {
 }
 
 input[type='text'],
-input[type='password'] {
+input[type='password'],
+input[type='file'] {
   flex: 1;
   min-width: 180px;
   padding: 11px 14px;
@@ -328,11 +329,40 @@ input[type='password'] {
     box-shadow 140ms ease;
 }
 
+input[type='file'] {
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+
+input[type='file']::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 input[type='text']:focus,
-input[type='password']:focus {
+input[type='password']:focus,
+input[type='file']:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(138, 28, 44, 0.14);
+}
+
+.batch-add {
+  margin: 14px 0 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.batch-add summary {
+  color: var(--text);
 }
 
 .form-error {
@@ -687,6 +717,10 @@ details summary:hover {
 .stack input[type='password'] {
   width: 100%;
   font-weight: 400;
+}
+
+.stack input[type='file'] {
+  width: 100%;
 }
 
 .row {

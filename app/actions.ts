@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { checkCredentials, clearAdminCookie, isAdmin, setAdminCookie } from '@/lib/auth';
 import {
   addVoter,
+  addVotersBatch,
   castVote,
   closeRound,
   disconnectVoter,
@@ -15,6 +16,7 @@ import {
   reopenRound,
   removeVoter,
   resetElection,
+  resetElectionKeepVoters,
   startFirstRound,
   startNextRound,
 } from '@/lib/election';
@@ -67,6 +69,58 @@ export async function addVoterAction(
   if (!added) return { error: `“${name}” is already on the list.` };
   revalidateAll();
   return { ok: true };
+}
+
+export async function addVotersBatchAction(
+  _prev: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  if (!(await isAdmin())) return { error: 'Please log in again.' };
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: 'Choose a text file with one name per line.' };
+  }
+  if (file.size > 1_000_000) return { error: 'File is too large (max 1 MB).' };
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    return { error: 'Could not read the file.' };
+  }
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const names: string[] = [];
+  const invalidLines: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const name = normalizeName(lines[i]);
+    if (!name) continue;
+    if (name.length > 80) {
+      invalidLines.push(i + 1);
+      continue;
+    }
+    names.push(name);
+  }
+  if (names.length === 0) {
+    return {
+      error:
+        invalidLines.length > 0
+          ? `No valid names found (line${invalidLines.length === 1 ? '' : 's'} ${invalidLines.slice(0, 5).join(', ')} too long).`
+          : 'No names found in the file.',
+    };
+  }
+  if (names.length > 500) return { error: 'Too many names in one file (max 500).' };
+  const { added, skipped } = await addVotersBatch(names);
+  revalidateAll();
+  const parts = [`Added ${added} ${added === 1 ? 'name' : 'names'}.`];
+  if (skipped > 0) {
+    parts.push(`Skipped ${skipped} duplicate ${skipped === 1 ? 'name' : 'names'}.`);
+  }
+  if (invalidLines.length > 0) {
+    const shown = invalidLines.slice(0, 5).join(', ');
+    parts.push(
+      `Skipped ${invalidLines.length} too-long ${invalidLines.length === 1 ? 'line' : 'lines'} (line${invalidLines.length === 1 ? '' : 's'} ${shown}${invalidLines.length > 5 ? ', …' : ''}).`
+    );
+  }
+  return { ok: true, message: parts.join(' ') };
 }
 
 export async function removeVoterAction(formData: FormData): Promise<void> {
@@ -149,6 +203,12 @@ export async function reopenElectionAction(): Promise<void> {
 export async function resetElectionAction(): Promise<void> {
   if (!(await isAdmin())) return;
   await resetElection();
+  revalidateAll();
+}
+
+export async function resetElectionKeepVotersAction(): Promise<void> {
+  if (!(await isAdmin())) return;
+  await resetElectionKeepVoters();
   revalidateAll();
 }
 

@@ -42,4 +42,5 @@ export interface RoundView {
 export interface ActionState {
   error?: string;
   ok?: boolean;
+  message?: string;
 }

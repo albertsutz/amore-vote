@@ -1,6 +1,7 @@
 import ActionForm from '@/components/ActionForm';
 import AddVoterForm from '@/components/AddVoterForm';
 import AutoRefresh from '@/components/AutoRefresh';
+import BatchAddVotersForm from '@/components/BatchAddVotersForm';
 import LoginForm from '@/components/LoginForm';
 import NextRoundForm from '@/components/NextRoundForm';
 import ResultTable from '@/components/ResultTable';
@@ -14,6 +15,7 @@ import {
   reopenRoundAction,
   removeVoterAction,
   resetElectionAction,
+  resetElectionKeepVotersAction,
   startFirstRoundAction,
 } from '@/app/actions';
 import { isAdmin } from '@/lib/auth';
@@ -216,6 +218,7 @@ export default async function AdminPage() {
           their votes. Connected voters are locked to their browser until you disconnect them.
         </p>
         <AddVoterForm />
+        <BatchAddVotersForm />
         {voters.length === 0 ? (
           <p className="muted">No names yet.</p>
         ) : (
@@ -305,6 +308,23 @@ export default async function AdminPage() {
 
       <div className="card danger-zone">
         <h2>Reset election</h2>
+        <p className="muted">
+          Clear all rounds, ballots, results, and active sessions, but keep the voter/candidate
+          list. This cannot be undone.
+        </p>
+        <form action={resetElectionKeepVotersAction} className="inline-form">
+          <SubmitButton
+            className="btn btn-danger"
+            pendingText="Resetting…"
+            confirm="Reset the election? All rounds, ballots, results, and active sessions will be cleared. The voter/candidate list will be kept."
+          >
+            Reset election
+          </SubmitButton>
+        </form>
+      </div>
+
+      <div className="card danger-zone">
+        <h2>Reset everything</h2>
         <p className="muted">
           Remove all voters, rounds, ballots, and results, and start over from an empty election.
           This cannot be undone.

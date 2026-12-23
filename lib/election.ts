@@ -239,6 +239,46 @@ async function setSetting(client: PoolClient, key: string, value: string): Promi
   );
 }
 
+export async function addVotersBatch(
+  names: string[]
+): Promise<{ added: number; skipped: number }> {
+  await ensureSchema();
+  if (names.length === 0) return { added: 0, skipped: 0 };
+  const nameKeys = names.map((name) => name.toLowerCase());
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const inserted = await client.query<{ id: number }>(
+      `INSERT INTO voters (name, name_key)
+       SELECT n, k FROM unnest($1::text[], $2::text[]) AS input(n, k)
+       ON CONFLICT (name_key) DO NOTHING
+       RETURNING id`,
+      [names, nameKeys]
+    );
+    const addedIds = inserted.rows.map((row) => row.id);
+    if (addedIds.length > 0) {
+      const openRound = await client.query<{ id: number }>(
+        "SELECT id FROM rounds WHERE status = 'open' ORDER BY number DESC LIMIT 1"
+      );
+      if (openRound.rowCount) {
+        await client.query(
+          `INSERT INTO round_candidates (round_id, voter_id)
+           SELECT $1, unnest($2::int[])
+           ON CONFLICT DO NOTHING`,
+          [openRound.rows[0].id, addedIds]
+        );
+      }
+    }
+    await client.query('COMMIT');
+    return { added: addedIds.length, skipped: names.length - addedIds.length };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function addVoter(name: string): Promise<boolean> {
   await ensureSchema();
   const client = await getPool().connect();
@@ -453,6 +493,27 @@ export async function resetElection(): Promise<void> {
     await client.query('SELECT pg_advisory_xact_lock(918273645)');
     await client.query(
       'TRUNCATE ballots, round_candidates, rounds, voters, settings RESTART IDENTITY CASCADE'
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function resetElectionKeepVoters(): Promise<void> {
+  await ensureSchema();
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(918273645)');
+    await client.query(
+      'TRUNCATE ballots, round_candidates, rounds, settings RESTART IDENTITY CASCADE'
+    );
+    await client.query(
+      'UPDATE voters SET session_token = NULL, session_started_at = NULL'
     );
     await client.query('COMMIT');
   } catch (err) {
