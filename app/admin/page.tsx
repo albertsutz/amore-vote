@@ -219,6 +219,11 @@ export default async function AdminPage() {
         </p>
         <AddVoterForm />
         <BatchAddVotersForm />
+        <p className="muted">
+          <a href="/admin/export" className="btn btn-small">
+            Export names (.txt)
+          </a>
+        </p>
         {voters.length === 0 ? (
           <p className="muted">No names yet.</p>
         ) : (

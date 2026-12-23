@@ -126,6 +126,8 @@ Specification:
 - Maximum 500 names per file; maximum file size 1 MB.
 - If a round is currently open, newly added names join that round's candidate pool immediately.
 
+To download the current voter/candidate list, click **Export names (.txt)** on the admin page. It downloads `names.txt` with one name per line, in the same format accepted by batch add.
+
 ## Resetting for a new election
 
 Two reset options are available at the bottom of the admin page:
